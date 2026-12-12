@@ -3,6 +3,7 @@ import { FlutterAbility, FlutterEngine, MethodResult } from '@ohos/flutter_ohos'
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant'
 import { common, Want, bundleManager } from '@kit.AbilityKit'
 import { antifraudPicker } from '@kit.DeviceSecurityKit'
+import { deviceInfo } from '@kit.BasicServicesKit'
 import { RPCType } from '../extensionAbility/VpnExtAbility'
 import { VpnOptions } from '../models/State'
 import { Bundle } from '../models/Bundle'
@@ -11,6 +12,7 @@ import { vpnExtension } from '@kit.NetworkKit'
 import { Lock } from '../utils/Lock'
 import { publishEvent } from '../utils/Event'
 import { ChunkedSender, ChunkedReader } from '../utils/Rpc'
+import { globalState, RunState } from '../GlobalState'
 import { hiAppEvent } from '@kit.PerformanceAnalysisKit'
 import { util } from '@kit.ArkTS'
 import ServicePlugin from '../plugins/ServicePlugin'
@@ -63,7 +65,6 @@ export default class EntryAbility extends FlutterAbility {
   private notificationManager: NotificationManager | undefined
   private connecting: Promise<Connection> | undefined
   private disconnecting: Promise<void> | undefined
-  private onDisconnected: ((message: string) => void) | undefined
   private unlock: (() => void) | undefined
   private get lock(): Lock {
     if (!AppStorage.has('ipc_lock')) AppStorage.setOrCreate('ipc_lock', new Lock())
@@ -112,7 +113,7 @@ export default class EntryAbility extends FlutterAbility {
     this.notificationManager?.unsubscribe()
   }
 
-  private connect(): Promise<Connection> {
+  private connect(setup?: boolean): Promise<Connection> {
     return (this.disconnecting ?? Promise.resolve()).then(() => {
       return this.lock.acquire(this.context.abilityInfo.name).then((unlock: () => void) => {
         this.unlock = unlock
@@ -121,25 +122,33 @@ export default class EntryAbility extends FlutterAbility {
           abilityName: 'VpnExtAbility',
         }
         return vpnExtension.startVpnExtensionAbility(want).then(() => {
-          return this.connectService(want, this.context)
+          return this.connectService(want, this.context, setup)
         }).catch((err: Error) => {
           if (this.unlock) {
             this.unlock()
             this.unlock = undefined
           }
           this.connecting = undefined
-          this.onDisconnected?.(`Failed to connect VpnExtAbility: ${err.message ?? err}`)
           throw err
         })
       })
     })
   }
 
-  private connectService(want: Want, context: common.UIAbilityContext): Promise<Connection> {
+  private connectService(want: Want, context: common.UIAbilityContext, setup?: boolean): Promise<Connection> {
     return new Promise((resolve, reject) => {
       let id = -1
       id = context.connectServiceExtensionAbility(want, {
         onConnect: (elementName: bundleManager.ElementName, remote: rpc.RemoteObject) => {
+          if (setup && globalState.state.setupParams && globalState.runState !== RunState.pending) {
+            this.handleQuickSetup(remote).then(() => {
+              if (globalState.runState === RunState.start) {
+                this.handleStart(remote).catch(() => {
+                  globalState.runState = RunState.stop
+                })
+              }
+            })
+          }
           resolve({id, remote})
         },
         onDisconnect: (elementName: bundleManager.ElementName) => {
@@ -157,7 +166,8 @@ export default class EntryAbility extends FlutterAbility {
               this.unlock()
               this.unlock = undefined
             }
-            this.onDisconnected?.(`${elementName.abilityName} disconnected unexpectedly`)
+            this.connecting = this.connect(true)
+            publishEvent('SERVICE_YIELD', '')
           }
         },
         onFailed: (code: number) => {
@@ -191,6 +201,29 @@ export default class EntryAbility extends FlutterAbility {
       }
       return Promise.resolve()
     }
+  }
+
+  private handleQuickSetup(remote: rpc.RemoteObject): Promise<rpc.RequestResult> {
+    const initParams = { 'home-dir': this.context.getApplicationContext().filesDir, 'version': deviceInfo.sdkApiVersion } as Record<string, string|number>
+    const setupParams = globalState.state.setupParams
+    const callbackStub = new CallbackStub('quickSetup', (data: string | Uint8Array) => { console.log(`Call quickSetup <= ${data}`) })
+    return this.sender.send(remote, RPCType.quickSetup, JSON.stringify(setupParams), (send: rpc.MessageSequence) => {
+      send.writeString(JSON.stringify(initParams))
+      send.writeRemoteObject(callbackStub)
+    })
+  }
+
+  private handleStart(remote: rpc.RemoteObject): Promise<rpc.RequestResult> {
+    globalState.runState = RunState.pending
+    const options = globalState.state?.vpnOptions ?? new VpnOptions()
+    const resultStub = new ResultStub('handleStart', (runTime: number) => {
+      globalState.runTime = runTime
+      globalState.runState = runTime !== 0 ? RunState.start : RunState.stop
+    })
+    return this.sender.send(remote, RPCType.startService, JSON.stringify(options), (send: rpc.MessageSequence) => {
+      send.writeLong(globalState.runTime)
+      send.writeRemoteObject(resultStub)
+    })
   }
 
   handleMoveTaskToBack(result: MethodResult): Promise<void> {
@@ -274,10 +307,6 @@ export default class EntryAbility extends FlutterAbility {
         reply.reclaim()
       })
     })
-  }
-
-  setOnDisconnected(callback: (message: string) => void): void {
-    this.onDisconnected = callback
   }
 
   didCrashOnPreviousExecution(): boolean {

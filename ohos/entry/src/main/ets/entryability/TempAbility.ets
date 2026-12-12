@@ -90,11 +90,12 @@ export default class TempAbility extends UIAbility {
       id = this.context.connectServiceExtensionAbility(want, {
         onConnect: (elementName: bundleManager.ElementName, remote: rpc.RemoteObject) => {
           if (setup && globalState.state.setupParams && globalState.runState !== RunState.pending) {
-            globalState.runState = RunState.stop
             this.handleQuickSetup(remote).then(() => {
-              this.handleStart(remote).catch(() => {
-                globalState.runState = RunState.stop
-              })
+              if (globalState.runState === RunState.start) {
+                this.handleStart(remote).catch(() => {
+                  globalState.runState = RunState.stop
+                })
+              }
             })
           }
           resolve({id, remote})
@@ -115,7 +116,7 @@ export default class TempAbility extends UIAbility {
               this.unlock()
               this.unlock = undefined
             }
-            if (globalState.runState === RunState.start) this.connecting = this.connect(true)
+            this.connecting = this.connect(true)
           }
         },
         onFailed: (code: number) => {

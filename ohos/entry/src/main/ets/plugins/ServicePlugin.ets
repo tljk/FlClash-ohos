@@ -70,12 +70,6 @@ export default class ServicePlugin implements FlutterPlugin, MethodCallHandler {
     }).catch((err: Error) => {
       result.success(err.message ?? `${err}`)
     })
-    this.parent.setOnDisconnected((message: string) => {
-      globalState.runTime = 0
-      globalState.runState = RunState.stop
-      this.channel?.invokeMethod('crash', message)
-      publishEvent('SERVICE_STOP', '')
-    })
   }
 
   private shutdown(result: MethodResult): void {
