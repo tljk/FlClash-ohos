@@ -535,6 +535,21 @@ class AppLocalizations {
     );
   }
 
+  /// `Smart Reach`
+  String get smartReach {
+    return Intl.message('Smart Reach', name: 'smartReach', desc: '', args: []);
+  }
+
+  /// `Action button follows your operating hand`
+  String get smartReachDesc {
+    return Intl.message(
+      'Action button follows your operating hand',
+      name: 'smartReachDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Access control`
   String get accessControl {
     return Intl.message(
@@ -845,6 +860,26 @@ class AppLocalizations {
     return Intl.message(
       'App access control is disabled',
       name: 'accessControlDisabledDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Defined apps`
+  String get definedApps {
+    return Intl.message(
+      'Defined apps',
+      name: 'definedApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Package name`
+  String get packageName {
+    return Intl.message(
+      'Package name',
+      name: 'packageName',
       desc: '',
       args: [],
     );
@@ -1400,6 +1435,26 @@ class AppLocalizations {
     return Intl.message(
       'Hide the app from recent tasks while it is in the background',
       name: 'excludeDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Remove from recents`
+  String get keep {
+    return Intl.message(
+      'Remove from recents',
+      name: 'keep',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Keep the VPN service alive when the app is removed from recent tasks`
+  String get keepDesc {
+    return Intl.message(
+      'Keep the VPN service alive when the app is removed from recent tasks',
+      name: 'keepDesc',
       desc: '',
       args: [],
     );

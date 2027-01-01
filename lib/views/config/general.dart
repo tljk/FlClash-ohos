@@ -319,6 +319,20 @@ class GeneralView extends ConsumerWidget {
               state.copyWith(showNotificationStopAction: value),
         ),
       ],
+      if (system.isOhos) ...[
+        _appSettingToggle(
+          title: (l) => l.keep,
+          subtitle: (l) => l.keepDesc,
+          select: (state) => state.hidden,
+          update: (state, value) => state.copyWith(hidden: value),
+        ),
+        _appSettingToggle(
+          title: (l) => l.smartReach,
+          subtitle: (l) => l.smartReachDesc,
+          select: (state) => state.smartReach,
+          update: (state, value) => state.copyWith(smartReach: value),
+        ),
+      ],
     ];
   }
 
@@ -363,13 +377,16 @@ class GeneralView extends ConsumerWidget {
         update: (state, value) => state.copyWith(tcpConcurrent: value),
       ),
       if (system.isDesktop) const KeepAliveIntervalItem(),
-      _clashToggle(
-        title: (l) => l.findProcessMode,
-        select: (state) => state.findProcessMode == FindProcessMode.always,
-        update: (state, value) => state.copyWith(
-          findProcessMode: value ? FindProcessMode.always : FindProcessMode.off,
+      if (!system.isOhos)
+        _clashToggle(
+          title: (l) => l.findProcessMode,
+          select: (state) => state.findProcessMode == FindProcessMode.always,
+          update: (state, value) => state.copyWith(
+            findProcessMode: value
+                ? FindProcessMode.always
+                : FindProcessMode.off,
+          ),
         ),
-      ),
       _appSettingToggle(
         title: (l) => l.autoCloseConnections,
         subtitle: (l) => l.autoCloseConnectionsDesc,

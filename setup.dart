@@ -10,12 +10,19 @@ const _allTargets = <String, String>{
   'linux': 'deb,appimage,rpm',
   'macos': 'dmg',
   'windows': 'exe,zip',
+  'ohos': 'hap,app',
 };
 
 const _androidFlutterTarget = {
   'arm': 'android-arm',
   'arm64': 'android-arm64',
   'amd64': 'android-x64',
+};
+
+const _ohosFlutterTarget = {
+  'arm': 'ohos-arm',
+  'arm64': 'ohos-arm64',
+  'amd64': 'ohos-x64',
 };
 
 const _hostPlatform = {
@@ -44,9 +51,9 @@ Future<void> main(List<String> args) async {
 
   final platform = rest.isNotEmpty ? rest.first : host;
 
-  if (platform != host && platform != 'android') {
+  if (platform != host && platform != 'android' && platform != 'ohos') {
     stderr.writeln(
-      'Cannot build "$platform" on $hostOs. Allowed: $host, android',
+      'Cannot build "$platform" on $hostOs. Allowed: $host, android, ohos',
     );
     _showHelp(parser);
     exit(1);
@@ -93,7 +100,7 @@ ArgParser createSetupArgParser() {
     )
     ..addOption(
       'targets',
-      valueHelp: 'exe,zip,dmg,apk,...',
+      valueHelp: 'exe,zip,dmg,apk,hap,app,...',
       help: 'Package targets (default: all for platform)',
     )
     ..addOption(
@@ -120,6 +127,9 @@ List<String> createFlutterBuildArgs({
   ];
   if (platform == 'android') {
     flutterBuildArgs.add('split-per-abi');
+  }
+  if (platform == 'ohos') {
+    flutterBuildArgs.add('no-codesign');
   }
   return flutterBuildArgs;
 }
@@ -171,7 +181,7 @@ Future<int> _package(
     verbose: verbose,
   );
   final descriptionArgs = <String>[];
-  if (platform != 'android') {
+  if (platform != 'android' && platform != 'ohos') {
     descriptionArgs.addAll(['--description', arch]);
   }
 
@@ -184,9 +194,9 @@ Future<int> _package(
     'activate',
     '-s',
     'git',
-    'https://github.com/chen08209/flutter_distributor.git',
+    'https://github.com/tljk/fastforge.git',
     '--git-ref',
-    'v0.6.11-flclash.2',
+    'FlClash',
     '--git-path',
     'packages/flutter_distributor',
   ]);
@@ -205,7 +215,7 @@ Future<int> _package(
       '--targets',
       targets,
       if (androidArch != null)
-        '--build-target-platform=${_androidFlutterTarget[androidArch]!}',
+        '--build-target-platform=${platform == 'android' ? _androidFlutterTarget[androidArch]! : _ohosFlutterTarget[androidArch]!}',
       if (flutterBuildArgs.isNotEmpty)
         '--flutter-build-args=${flutterBuildArgs.join(',')}',
       ...descriptionArgs,
